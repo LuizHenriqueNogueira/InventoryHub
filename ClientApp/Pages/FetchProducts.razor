@@ -1,0 +1,82 @@
+@page "/fetchproducts"
+@using System.Text.Json
+@using System.Text.Json.Serialization
+@inject HttpClient HttpClient
+
+<h3>Product List</h3>
+
+<ul>
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <li style="color: red;">@errorMessage</li>
+    }
+    else if (products != null)
+    {
+        foreach (var product in products)
+        {
+            <li>
+                <strong>@product.Name</strong> - $@product.Price 
+                <br />
+                <em>Category: @product.Category?.Name (Stock: @product.Stock)</em>
+            </li>
+        }
+    }
+    else
+    {
+        <li>Loading...</li>
+    }
+</ul>
+
+@code {
+    private Product[]? products;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // Activity 2: Fix the API route to match the updated back-end endpoint
+            // UPDATED: Changed port to 5141 to match the running Minimal API server
+            var response = await HttpClient.GetAsync("http://localhost:5141/api/productlist"); 
+            response.EnsureSuccessStatusCode();
+            
+            var json = await response.Content.ReadAsStringAsync();
+            
+            // Activity 4 Optimization: Use case-insensitive deserialization to prevent formatting mismatches
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            
+            // Activity 2: Handle JSON deserialization safely
+            products = JsonSerializer.Deserialize<Product[]>(json, options);
+        }
+        catch (HttpRequestException ex)
+        {
+            // Activity 2: Catch CORS or network routing errors
+            errorMessage = $"Network Error: Could not connect to the server. ({ex.Message})";
+        }
+        catch (JsonException ex)
+        {
+            // Activity 2: Handle malformed JSON
+            errorMessage = $"Data Parsing Error: The data returned was not in the expected format. ({ex.Message})";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"An unexpected error occurred: {ex.Message}";
+        }
+    }
+
+    // Activity 3: Updated classes to reflect the new nested JSON structure
+    public class Product
+    {
+        public int Id { get; set; }
+        public string Name { get; set; }
+        public double Price { get; set; }
+        public int Stock { get; set; }
+        public Category Category { get; set; }
+    }
+
+    public class Category
+    {
+        public int Id { get; set; }
+        public string Name { get; set; }
+    }
+}
